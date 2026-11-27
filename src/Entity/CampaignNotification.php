@@ -15,8 +15,6 @@ use Doctrine\ORM\Mapping as ORM;
  */
 class CampaignNotification
 {
-    public const TYPE_ANSWER_J7 = 'answer_j7';
-    public const TYPE_ANSWER_J1 = 'answer_j1';
     public const TYPE_REPORT_J7 = 'report_j7';
     public const TYPE_REPORT_J1 = 'report_j1';
 

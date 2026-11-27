@@ -1430,19 +1430,6 @@ return [
                     ],
                 ],
             ],
-            'monarc_api_campaign_participation' => [
-                'type' => 'segment',
-                'options' => [
-                    'route' => '/api/campaigns/:campaignId/participation',
-                    'constraints' => [
-                        'campaignId' => '[0-9]+',
-                    ],
-                    'defaults' => [
-                        'controller' => PipeSpec::class,
-                        'middleware' => new PipeSpec(Campaign\Controller\ApiCampaignParticipationController::class),
-                    ],
-                ],
-            ],
             'monarc_api_campaign_access' => [
                 'type' => 'segment',
                 'options' => [
@@ -1598,7 +1585,6 @@ return [
             Controller\ApiDashboardAnrCartoRisksController::class => AutowireFactory::class,
             Controller\ApiDeliveriesModelsController::class => AutowireFactory::class,
             Campaign\Controller\ApiCampaignsController::class => AutowireFactory::class,
-            Campaign\Controller\ApiCampaignParticipationController::class => AutowireFactory::class,
             Campaign\Controller\ApiCampaignAccessController::class => AutowireFactory::class,
             Campaign\Controller\ApiAnrSubmissionsController::class => AutowireFactory::class,
             Campaign\Controller\ApiAnrPreparedReportsController::class => AutowireFactory::class,
@@ -1881,7 +1867,27 @@ return [
             Campaign\Service\ReportSubmissionService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Service\ReportDraftService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Command\SyncCampaignsCommand::class => ReflectionBasedAbstractFactory::class,
-            Campaign\Command\SendCampaignRemindersCommand::class => ReflectionBasedAbstractFactory::class,
+            Campaign\Service\CampaignOpeningService::class => ReflectionBasedAbstractFactory::class,
+            // Tâche quotidienne : les analyses des campagnes ouvertes sont créées au nom du système
+            Campaign\Command\SendCampaignRemindersCommand::class => static function (ContainerInterface $container) {
+                /** @var ConnectedUserService $connectedUserService */
+                $connectedUserService = $container->get(ConnectedUserService::class);
+                $connectedUserService->setConnectedUser(new Entity\User([
+                    'firstname' => 'System',
+                    'lastname' => 'System',
+                    'email' => 'System',
+                    'language' => 1,
+                    'mospApiKey' => '',
+                    'creator' => 'System',
+                    'role' => [Entity\UserRole::USER_ROLE_SYSTEM],
+                ]));
+
+                return new Campaign\Command\SendCampaignRemindersCommand(
+                    $container->get(Campaign\Service\CampaignSyncService::class),
+                    $container->get(Campaign\Service\CampaignOpeningService::class),
+                    $container->get(Campaign\Service\CampaignReminderService::class)
+                );
+            },
             Campaign\Service\CampaignReminderService::class => ReflectionBasedAbstractFactory::class,
 
             // Validators
@@ -2122,7 +2128,6 @@ return [
         Entity\UserRole::SUPER_ADMIN_FO => [
             'monarc_api_doc_models',
             'monarc_api_campaigns',
-            'monarc_api_campaign_participation',
             'monarc_api_campaign_access',
             'monarc_api_admin_users',
             'monarc_api_admin_users_roles',

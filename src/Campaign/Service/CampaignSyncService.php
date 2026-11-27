@@ -50,10 +50,13 @@ class CampaignSyncService
     {
         $campaign = $this->campaignTable->findOneByBoCampaignId($boCampaign['id'])
             ?? (new Campaign($boCampaign['id']))->setCreator('BO');
-        $responseDeadline = $this->toDate($boCampaign['responseDeadline']);
         $endDate = $this->toDate($boCampaign['endDate']);
-        if ($campaign->getId() !== null) {
-            $this->forgetRemindersOfExtendedDates($campaign, $responseDeadline, $endDate);
+        if ($campaign->getId() !== null && $endDate > $campaign->getEndDate()) {
+            // Une fin repoussée relance le compte à rebours : les relances J-7 et J-1 repartiront
+            $this->campaignNotificationTable->removeSent(
+                $campaign->getBoCampaignId(),
+                [CampaignNotification::TYPE_REPORT_J7, CampaignNotification::TYPE_REPORT_J1]
+            );
         }
 
         $campaign->setLabel($boCampaign['label'])
@@ -61,38 +64,12 @@ class CampaignSyncService
             ->setModelId($boCampaign['modelId'])
             ->setStatus($boCampaign['status'])
             ->setParticipationStatus($boCampaign['participation']['status'])
-            ->setDates(
-                $this->toDate($boCampaign['startDate']),
-                $responseDeadline,
-                $endDate
-            )
+            ->setDates($this->toDate($boCampaign['startDate']), $endDate)
             ->setIsSignatureRequired($boCampaign['isSignatureRequired'])
             ->setSyncedAt($syncedAt)
             ->setUpdater('BO');
 
         $this->campaignTable->save($campaign, false);
-    }
-
-    /**
-     * Une échéance repoussée dans le BO relance le compte à rebours : ses relances J-7 et J-1 repartiront.
-     */
-    private function forgetRemindersOfExtendedDates(
-        Campaign $campaign,
-        DateTimeImmutable $responseDeadline,
-        DateTimeImmutable $endDate
-    ): void {
-        if ($responseDeadline > $campaign->getResponseDeadline()) {
-            $this->campaignNotificationTable->removeSent(
-                $campaign->getBoCampaignId(),
-                [CampaignNotification::TYPE_ANSWER_J7, CampaignNotification::TYPE_ANSWER_J1]
-            );
-        }
-        if ($endDate > $campaign->getEndDate()) {
-            $this->campaignNotificationTable->removeSent(
-                $campaign->getBoCampaignId(),
-                [CampaignNotification::TYPE_REPORT_J7, CampaignNotification::TYPE_REPORT_J1]
-            );
-        }
     }
 
     private function toDate(string $value): DateTimeImmutable

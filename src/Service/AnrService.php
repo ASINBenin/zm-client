@@ -181,8 +181,11 @@ class AnrService
 
     /**
      * Creates a new analysis from a model that is in the common database.
+     * The $owners get the full permissions instead of the connected user (analysis created without anyone's action).
+     *
+     * @param Entity\User[]|null $owners
      */
-    public function createBasedOnModel(array $data): Entity\Anr
+    public function createBasedOnModel(array $data, ?array $owners = null): Entity\Anr
     {
         /** @var CoreEntity\Model $model */
         $model = $this->modelTable->findById((int)$data['model']);
@@ -192,7 +195,7 @@ class AnrService
             throw new Exception('Selected model\'s language is not supported', 412);
         }
 
-        return $this->duplicateAnr($model->getAnr(), $data);
+        return $this->duplicateAnr($model->getAnr(), $data, false, $owners);
     }
 
     /**
@@ -244,11 +247,14 @@ class AnrService
     /**
      * Creates (Duplicates) an analysis based on existing one on the client's side or a model's anr
      * in the common database, and performs the biggest part of creation/restoring snapshots.
+     *
+     * @param Entity\User[]|null $owners Users with the full permissions, the connected user if null.
      */
     public function duplicateAnr(
         CoreEntity\AnrSuperClass $sourceAnr,
         array $data = [],
-        bool $isSnapshotMode = false
+        bool $isSnapshotMode = false,
+        ?array $owners = null
     ): Entity\Anr {
         $isSourceCommon = $sourceAnr instanceof CoreEntity\Anr;
         if (!$isSourceCommon && !$isSnapshotMode) {
@@ -275,13 +281,15 @@ class AnrService
 
         /* Not needed for snapshots creation or restoring. */
         if (!$isSnapshotMode) {
-            $userAnr = (new Entity\UserAnr())
-                ->setUser($this->connectedUser)
-                ->setAnr($newAnr)
-                ->setRwd(Entity\UserAnr::FULL_PERMISSIONS_RWD)
-                ->setCreator($this->connectedUser->getEmail());
+            foreach ($owners ?? [$this->connectedUser] as $owner) {
+                $userAnr = (new Entity\UserAnr())
+                    ->setUser($owner)
+                    ->setAnr($newAnr)
+                    ->setRwd(Entity\UserAnr::FULL_PERMISSIONS_RWD)
+                    ->setCreator($this->connectedUser->getEmail());
 
-            $this->userAnrTable->save($userAnr, false);
+                $this->userAnrTable->save($userAnr, false);
+            }
         }
 
         /* Recreates assets */
@@ -372,7 +380,7 @@ class AnrService
             $this->duplicateRopa($sourceAnr, $newAnr);
         }
 
-        if (!$isSnapshotMode) {
+        if (!$isSnapshotMode && $owners === null) {
             $this->setCurrentAnrToConnectedUser($newAnr);
         }
 

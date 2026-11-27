@@ -22,6 +22,8 @@ class Campaign
     use UpdateEntityTrait;
 
     public const STATUS_CLOSED = 'closed';
+    // Le BO sait que l'analyse de la campagne est créée dans l'entité
+    public const PARTICIPATION_STATUS_PARTICIPATING = 'participating';
 
     /**
      * @ORM\Column(name="id", type="integer", nullable=false)
@@ -68,11 +70,6 @@ class Campaign
      * @ORM\Column(name="start_date", type="date_immutable")
      */
     protected DateTimeImmutable $startDate;
-
-    /**
-     * @ORM\Column(name="response_deadline", type="date_immutable")
-     */
-    protected DateTimeImmutable $responseDeadline;
 
     /**
      * @ORM\Column(name="end_date", type="date_immutable")
@@ -182,23 +179,14 @@ class Campaign
         return $this->startDate;
     }
 
-    public function getResponseDeadline(): DateTimeImmutable
-    {
-        return $this->responseDeadline;
-    }
-
     public function getEndDate(): DateTimeImmutable
     {
         return $this->endDate;
     }
 
-    public function setDates(
-        DateTimeImmutable $startDate,
-        DateTimeImmutable $responseDeadline,
-        DateTimeImmutable $endDate
-    ): self {
+    public function setDates(DateTimeImmutable $startDate, DateTimeImmutable $endDate): self
+    {
         $this->startDate = $startDate;
-        $this->responseDeadline = $responseDeadline;
         $this->endDate = $endDate;
 
         return $this;

@@ -17,8 +17,8 @@ use Monarc\FrontOffice\Table\UserTable;
 use Throwable;
 
 /**
- * Relances envoyées par la tâche quotidienne aux utilisateurs de l'entité : réponse attendue avant la date limite,
- * rapport attendu avant la fin de la campagne. Chaque relance part une seule fois par campagne.
+ * Relances envoyées par la tâche quotidienne aux utilisateurs de l'entité : rapport attendu avant la fin de la
+ * campagne. Chaque relance part une seule fois par campagne.
  */
 class CampaignReminderService
 {
@@ -47,20 +47,7 @@ class CampaignReminderService
                 continue;
             }
 
-            if ($campaign->getParticipationStatus() === 'invited') {
-                $remindersCount += (int)$this->remind(
-                    $campaign,
-                    $this->getDaysLeft($today, $campaign->getResponseDeadline()),
-                    CampaignNotification::TYPE_ANSWER_J7,
-                    CampaignNotification::TYPE_ANSWER_J1,
-                    $this->getAdministratorAddresses(),
-                    sprintf('[MONARC] Campagne « %s » : démarrage attendu', $campaign->getLabel()),
-                    'Votre entité n\'a pas encore démarré la campagne « %s », à laquelle la participation est '
-                    . 'obligatoire. La date de démarrage attendue est le %s (%s). Pour participer, ouvrez le menu '
-                    . '« Campagnes » de votre MONARC.',
-                    $campaign->getResponseDeadline()
-                );
-            } elseif ($campaign->getAnr() !== null
+            if ($campaign->getAnr() !== null
                 && $this->reportSubmissionTable->findNewestFirstByAnr($campaign->getAnr()) === []
             ) {
                 $remindersCount += (int)$this->remind(

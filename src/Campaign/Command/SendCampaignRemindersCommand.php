@@ -2,6 +2,7 @@
 
 namespace Monarc\FrontOffice\Campaign\Command;
 
+use Monarc\FrontOffice\Campaign\Service\CampaignOpeningService;
 use Monarc\FrontOffice\Campaign\Service\CampaignReminderService;
 use Monarc\FrontOffice\Campaign\Service\CampaignSyncService;
 use Symfony\Component\Console\Command\Command;
@@ -15,6 +16,7 @@ class SendCampaignRemindersCommand extends Command
 
     public function __construct(
         private CampaignSyncService $campaignSyncService,
+        private CampaignOpeningService $campaignOpeningService,
         private CampaignReminderService $campaignReminderService
     ) {
         parent::__construct();
@@ -22,7 +24,7 @@ class SendCampaignRemindersCommand extends Command
 
     protected function configure()
     {
-        $this->setDescription('Reminds the entity of the answer and report deadlines of its campaigns.');
+        $this->setDescription('Opens the started campaigns and reminds the entity of its report deadlines.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -33,6 +35,10 @@ class SendCampaignRemindersCommand extends Command
             // Sans le BO, les relances partent avec les dernières campagnes reçues
             $output->writeln('[' . date('Y-m-d H:i:s') . '] Synchronization skipped: ' . $e->getMessage());
         }
+
+        $output->writeln(
+            '[' . date('Y-m-d H:i:s') . '] Campaigns opened: ' . $this->campaignOpeningService->openStartedCampaigns()
+        );
 
         try {
             $remindersCount = $this->campaignReminderService->sendReminders();
