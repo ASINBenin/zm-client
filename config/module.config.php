@@ -17,8 +17,11 @@ use Monarc\Core\Adapter\Authentication as AdapterAuthentication;
 use Monarc\Core\Service\ConfigService;
 use Monarc\Core\Service\ConnectedUserService;
 use Monarc\Core\Service\Helper\ScalesCacheHelper;
+use Monarc\Core\Service\MailService;
+use Monarc\Core\Service\PasswordService;
 use Monarc\Core\Storage\Authentication as StorageAuthentication;
 use Monarc\Core\Table\Factory\ClientEntityManagerFactory;
+use Monarc\Core\Table\PasswordTokenTable;
 use Monarc\Core\Validator\InputValidator as CoreInputValidator;
 use Monarc\FrontOffice\Campaign;
 use Monarc\FrontOffice\Controller;
@@ -53,6 +56,17 @@ return [
                     'defaults' => [
                         'controller' => PipeSpec::class,
                         'middleware' => new PipeSpec(Controller\ApiCaptchaController::class),
+                    ],
+                ],
+            ],
+            // Lien signé du BO qui connecte un relecteur (public : le lien porte la preuve)
+            'auth_reviewer' => [
+                'type' => 'literal',
+                'options' => [
+                    'route' => '/auth/reviewer',
+                    'defaults' => [
+                        'controller' => Campaign\Controller\ReviewerLoginController::class,
+                        'action' => 'index',
                     ],
                 ],
             ],
@@ -1586,6 +1600,7 @@ return [
             Controller\ApiDeliveriesModelsController::class => AutowireFactory::class,
             Campaign\Controller\ApiCampaignsController::class => AutowireFactory::class,
             Campaign\Controller\ApiCampaignAccessController::class => AutowireFactory::class,
+            Campaign\Controller\ReviewerLoginController::class => AutowireFactory::class,
             Campaign\Controller\ApiAnrSubmissionsController::class => AutowireFactory::class,
             Campaign\Controller\ApiAnrPreparedReportsController::class => AutowireFactory::class,
             Campaign\Controller\ApiAnrSignedReportsController::class => AutowireFactory::class,
@@ -1715,6 +1730,7 @@ return [
             Table\CampaignTable::class => ClientEntityManagerFactory::class,
             Table\ReportSubmissionTable::class => ClientEntityManagerFactory::class,
             Table\CampaignNotificationTable::class => ClientEntityManagerFactory::class,
+            Table\ReviewerLoginNonceTable::class => ClientEntityManagerFactory::class,
             Table\MonarcObjectTable::class => ClientEntityManagerFactory::class,
             Table\MeasureTable::class => ClientEntityManagerFactory::class,
             Table\ObjectCategoryTable::class => ClientEntityManagerFactory::class,
@@ -1851,6 +1867,15 @@ return [
                     $container->get(Service\ActionHistoryService::class),
                 );
             },
+            // Comptes lus avec l'entité du FO : un relecteur venant du BO ne reçoit jamais de mot de passe
+            PasswordService::class => static function (ContainerInterface $container) {
+                return new PasswordService(
+                    $container->get(PasswordTokenTable::class),
+                    $container->get(Table\UserTable::class),
+                    $container->get(MailService::class),
+                    $container->get(ConfigService::class)
+                );
+            },
             ConnectedUserService::class => static function (ContainerInterface $container) {
                 return new ConnectedUserService(
                     $container->get(Request::class),
@@ -1864,6 +1889,8 @@ return [
             Campaign\Service\CampaignSyncService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Service\CampaignService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Service\CampaignAccessService::class => ReflectionBasedAbstractFactory::class,
+            Campaign\Service\CampaignReviewerService::class => ReflectionBasedAbstractFactory::class,
+            Campaign\Service\ReviewerLoginService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Service\ReportSubmissionService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Service\ReportDraftService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Command\SyncCampaignsCommand::class => ReflectionBasedAbstractFactory::class,
@@ -1885,10 +1912,13 @@ return [
                 return new Campaign\Command\SendCampaignRemindersCommand(
                     $container->get(Campaign\Service\CampaignSyncService::class),
                     $container->get(Campaign\Service\CampaignOpeningService::class),
+                    $container->get(Campaign\Service\CampaignProgressService::class),
                     $container->get(Campaign\Service\CampaignReminderService::class)
                 );
             },
             Campaign\Service\CampaignReminderService::class => ReflectionBasedAbstractFactory::class,
+            Campaign\Service\CampaignProgressService::class => ReflectionBasedAbstractFactory::class,
+            Campaign\Service\CampaignModelAssetsService::class => ReflectionBasedAbstractFactory::class,
 
             // Validators
             InputValidator\User\PostUserDataInputValidator::class => ReflectionBasedAbstractFactory::class,
@@ -2122,6 +2152,21 @@ return [
 
     'permissions' => [
         'captcha',
+        'auth_reviewer',
+    ],
+    // Routes du rôle userfo refusées à un relecteur du BO (méthodes listées, ou toutes si vide) : il travaille sur
+    // les analyses de ses campagnes, sans en créer, supprimer, restaurer ni envoyer de rapport, et sans mot de passe
+    'reviewer_denied_routes' => [
+        'monarc_api_client_anr' => ['POST', 'DELETE'],
+        'monarc_api_duplicate_client_anr' => [],
+        'monarc_api_global_client_anr/snapshot' => [],
+        'monarc_api_global_client_anr/snapshot_restore' => [],
+        'monarc_api_global_client_anr/submissions' => [],
+        'monarc_api_global_client_anr/prepared_reports' => [],
+        'monarc_api_global_client_anr/signed_reports' => [],
+        'monarc_api_user_password' => [],
+        'monarc_api_user_activate_2fa' => [],
+        'monarc_api_user_recovery_codes' => [],
     ],
     'roles' => [
         // Super Admin : Management of users (and guides, models, referentials, etc.)
@@ -2296,5 +2341,7 @@ return [
             'monarc_api_stats_global/validate-stats-availability',
             'monarc_api_system_messages',
         ],
+        // Marque les comptes des relecteurs du BO ; leurs routes viennent du rôle userfo qu'ils ont aussi
+        Entity\UserRole::REVIEWER => [],
     ],
 ];

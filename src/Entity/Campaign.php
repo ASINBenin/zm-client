@@ -57,6 +57,13 @@ class Campaign
     protected int $modelId;
 
     /**
+     * Campagne du BO dont l'analyse est reprise à l'ouverture, au lieu de partir du modèle.
+     *
+     * @ORM\Column(name="previous_bo_campaign_id", type="integer", nullable=true)
+     */
+    protected ?int $previousBoCampaignId = null;
+
+    /**
      * @ORM\Column(name="status", type="string", length=20)
      */
     protected string $status;
@@ -88,6 +95,13 @@ class Campaign
      * @ORM\JoinColumn(name="anr_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
      */
     protected ?Anr $anr = null;
+
+    /**
+     * Administrateurs de campagne actifs du BO (email, firstname, lastname), reçus à chaque synchronisation.
+     *
+     * @ORM\Column(name="reviewers", type="json", nullable=true)
+     */
+    protected ?array $reviewers = [];
 
     /**
      * @ORM\Column(name="synced_at", type="bigint")
@@ -141,6 +155,18 @@ class Campaign
     public function setModelId(int $modelId): self
     {
         $this->modelId = $modelId;
+
+        return $this;
+    }
+
+    public function getPreviousBoCampaignId(): ?int
+    {
+        return $this->previousBoCampaignId;
+    }
+
+    public function setPreviousBoCampaignId(?int $previousBoCampaignId): self
+    {
+        $this->previousBoCampaignId = $previousBoCampaignId;
 
         return $this;
     }
@@ -212,6 +238,21 @@ class Campaign
     public function setAnr(Anr $anr): self
     {
         $this->anr = $anr;
+
+        return $this;
+    }
+
+    /**
+     * @return array{email: string, firstname: string, lastname: string}[]
+     */
+    public function getReviewers(): array
+    {
+        return $this->reviewers ?? [];
+    }
+
+    public function setReviewers(array $reviewers): self
+    {
+        $this->reviewers = $reviewers;
 
         return $this;
     }

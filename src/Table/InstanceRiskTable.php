@@ -45,6 +45,29 @@ class InstanceRiskTable extends CoreInstanceRiskTable
     }
 
     /**
+     * Avancement remonté au BO pour une campagne : un risque est évalué quand son niveau est calculé.
+     *
+     * @return array{total: int, evaluated: int, lastUpdatedAt: ?string}
+     */
+    public function getEvaluationProgress(Anr $anr): array
+    {
+        $result = $this->getRepository()->createQueryBuilder('ir')
+            ->select('COUNT(ir.id) AS total')
+            ->addSelect('SUM(CASE WHEN ir.cacheMaxRisk > -1 THEN 1 ELSE 0 END) AS evaluated')
+            ->addSelect('MAX(ir.updatedAt) AS lastUpdatedAt')
+            ->where('ir.anr = :anr')
+            ->setParameter('anr', $anr)
+            ->getQuery()
+            ->getSingleResult();
+
+        return [
+            'total' => (int)$result['total'],
+            'evaluated' => (int)$result['evaluated'],
+            'lastUpdatedAt' => $result['lastUpdatedAt'],
+        ];
+    }
+
+    /**
      * @return InstanceRisk[]
      */
     public function findByInstanceAndInstanceRiskRelations(

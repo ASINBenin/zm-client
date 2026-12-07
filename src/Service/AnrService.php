@@ -257,7 +257,8 @@ class AnrService
         ?array $owners = null
     ): Entity\Anr {
         $isSourceCommon = $sourceAnr instanceof CoreEntity\Anr;
-        if (!$isSourceCommon && !$isSnapshotMode) {
+        // Owners given: created by the application (campaign opening), not on behalf of the connected user
+        if (!$isSourceCommon && !$isSnapshotMode && $owners === null) {
             /* Validate id the duplicated anr accessible for the user. */
             if (!$this->connectedUser->hasRole(Entity\UserRole::USER_ROLE_SYSTEM)
                 && $this->userAnrTable->findByAnrAndUser($sourceAnr, $this->connectedUser) === null

@@ -36,8 +36,9 @@ class BoApiProvider
 
     /**
      * Campagnes de l'entité ; avec $since, seulement celles modifiées depuis. serverTime est l'heure du BO.
+     * campaignManagers, toujours complet : administrateurs de campagne actifs (email, firstname, lastname).
      *
-     * @return array{campaigns: array[], serverTime: DateTimeImmutable}
+     * @return array{campaigns: array[], campaignManagers: array[], serverTime: DateTimeImmutable}
      *
      * @throws BoApiException|InvalidConfigurationException
      */
@@ -50,11 +51,18 @@ class BoApiProvider
         );
 
         $serverTime = DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, (string)($data['serverTime'] ?? ''));
-        if (!is_array($data['campaigns'] ?? null) || $serverTime === false) {
+        if (!is_array($data['campaigns'] ?? null)
+            || !is_array($data['campaignManagers'] ?? null)
+            || $serverTime === false
+        ) {
             throw new BoApiException('Unexpected BackOffice response format.');
         }
 
-        return ['campaigns' => $data['campaigns'], 'serverTime' => $serverTime];
+        return [
+            'campaigns' => $data['campaigns'],
+            'campaignManagers' => $data['campaignManagers'],
+            'serverTime' => $serverTime,
+        ];
     }
 
     /**
@@ -73,6 +81,18 @@ class BoApiProvider
         }
 
         return $data['participation']['status'];
+    }
+
+    /**
+     * Le BO enregistre l'avancement de l'analyse de la campagne : des chiffres seulement, aucune donnée de l'analyse.
+     *
+     * @param array{risksCount: int, evaluatedRisksCount: int, analysisCreatedAt: string, lastActivityAt: ?string} $progress
+     *
+     * @throws BoApiException|InvalidConfigurationException
+     */
+    public function reportProgress(int $boCampaignId, array $progress): void
+    {
+        $this->request('POST', 'campaigns/' . $boCampaignId . '/progress', ['json' => $progress]);
     }
 
     /**

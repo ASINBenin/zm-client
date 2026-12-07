@@ -20,7 +20,8 @@ class CampaignSyncService
     public function __construct(
         private BoApiProvider $boApiProvider,
         private CampaignTable $campaignTable,
-        private CampaignNotificationTable $campaignNotificationTable
+        private CampaignNotificationTable $campaignNotificationTable,
+        private CampaignReviewerService $campaignReviewerService
     ) {
     }
 
@@ -42,6 +43,15 @@ class CampaignSyncService
             $this->saveCampaign($boCampaign, $syncedAt);
         }
         $this->campaignTable->flush();
+        // Toutes les campagnes, même inchangées : un administrateur désactivé dans le BO perd ses accès partout
+        $campaigns = $this->campaignTable->findAll();
+        foreach ($campaigns as $campaign) {
+            $campaign->setReviewers($response['campaignManagers']);
+        }
+        $this->campaignTable->flush();
+        foreach ($campaigns as $campaign) {
+            $this->campaignReviewerService->applyReviewers($campaign);
+        }
 
         return \count($response['campaigns']);
     }
@@ -62,12 +72,15 @@ class CampaignSyncService
         $campaign->setLabel($boCampaign['label'])
             ->setDescription($boCampaign['description'])
             ->setModelId($boCampaign['modelId'])
+            ->setPreviousBoCampaignId($boCampaign['previousCampaignId'] ?? null)
             ->setStatus($boCampaign['status'])
             ->setParticipationStatus($boCampaign['participation']['status'])
             ->setDates($this->toDate($boCampaign['startDate']), $endDate)
             ->setIsSignatureRequired($boCampaign['isSignatureRequired'])
             ->setSyncedAt($syncedAt)
             ->setUpdater('BO');
+        // L'entité ne peut pas renommer l'analyse d'une campagne : elle suit le BO
+        $campaign->getAnr()?->setLabel($campaign->getLabel());
 
         $this->campaignTable->save($campaign, false);
     }

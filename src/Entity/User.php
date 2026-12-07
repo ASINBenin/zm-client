@@ -98,6 +98,12 @@ class User extends UserSuperClass
         return $this;
     }
 
+    // Un relecteur entre par le lien signé du BO ; les rôles ne sont pas encore posés dans le constructeur
+    public function canHavePassword(): bool
+    {
+        return $this->roles === null || !$this->hasRole(UserRole::REVIEWER);
+    }
+
     protected function createRole(string $role): UserRoleSuperClass
     {
         return new UserRole($this, $role);

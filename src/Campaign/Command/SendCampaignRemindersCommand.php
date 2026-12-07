@@ -3,6 +3,7 @@
 namespace Monarc\FrontOffice\Campaign\Command;
 
 use Monarc\FrontOffice\Campaign\Service\CampaignOpeningService;
+use Monarc\FrontOffice\Campaign\Service\CampaignProgressService;
 use Monarc\FrontOffice\Campaign\Service\CampaignReminderService;
 use Monarc\FrontOffice\Campaign\Service\CampaignSyncService;
 use Symfony\Component\Console\Command\Command;
@@ -17,6 +18,7 @@ class SendCampaignRemindersCommand extends Command
     public function __construct(
         private CampaignSyncService $campaignSyncService,
         private CampaignOpeningService $campaignOpeningService,
+        private CampaignProgressService $campaignProgressService,
         private CampaignReminderService $campaignReminderService
     ) {
         parent::__construct();
@@ -24,7 +26,9 @@ class SendCampaignRemindersCommand extends Command
 
     protected function configure()
     {
-        $this->setDescription('Opens the started campaigns and reminds the entity of its report deadlines.');
+        $this->setDescription(
+            'Opens the started campaigns, reports their progress and reminds the entity of its report deadlines.'
+        );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -38,6 +42,9 @@ class SendCampaignRemindersCommand extends Command
 
         $output->writeln(
             '[' . date('Y-m-d H:i:s') . '] Campaigns opened: ' . $this->campaignOpeningService->openStartedCampaigns()
+        );
+        $output->writeln(
+            '[' . date('Y-m-d H:i:s') . '] Progress reported: ' . $this->campaignProgressService->reportProgress()
         );
 
         try {

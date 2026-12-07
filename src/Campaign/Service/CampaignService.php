@@ -18,6 +18,7 @@ class CampaignService
     public function __construct(
         private CampaignSyncService $campaignSyncService,
         private CampaignOpeningService $campaignOpeningService,
+        private CampaignProgressService $campaignProgressService,
         private CampaignTable $campaignTable,
         private ReportSubmissionTable $reportSubmissionTable
     ) {
@@ -76,6 +77,10 @@ class CampaignService
             $synchronization = self::SYNCHRONIZATION_FAILED;
         }
         $this->campaignOpeningService->openStartedCampaigns();
+        // BO joignable : l'avancement remonte aussi à chaque visite, sans attendre la tâche quotidienne
+        if ($synchronization === self::SYNCHRONIZATION_OK) {
+            $this->campaignProgressService->reportProgress();
+        }
 
         return $synchronization;
     }

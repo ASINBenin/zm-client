@@ -8,6 +8,7 @@ use Monarc\FrontOffice\Entity\Anr;
 use Monarc\FrontOffice\Entity\Campaign;
 use Monarc\FrontOffice\Entity\User;
 use Monarc\FrontOffice\Entity\UserAnr;
+use Monarc\FrontOffice\Entity\UserRole;
 use Monarc\FrontOffice\Table\CampaignTable;
 use Monarc\FrontOffice\Table\UserAnrTable;
 use Monarc\FrontOffice\Table\UserTable;
@@ -116,7 +117,8 @@ class CampaignAccessService
     }
 
     /**
-     * Les autres utilisateurs actifs : ni le compte système, ni l'administrateur connecté.
+     * Les autres utilisateurs actifs : ni le compte système, ni l'administrateur connecté, ni les relecteurs du BO
+     * (leurs droits viennent du BO).
      *
      * @return User[]
      */
@@ -126,6 +128,7 @@ class CampaignAccessService
             $this->userTable->findAll(),
             fn (User $user) => $user->isActive()
                 && !$user->isSystemUser()
+                && !$user->hasRole(UserRole::REVIEWER)
                 && $user->getId() !== $this->connectedUser->getId()
         ));
     }

@@ -20,6 +20,8 @@ class UserRole extends UserRoleSuperClass
     public const USER_FO = 'userfo';
     public const USER_ROLE_CEO = 'ceo';
     public const USER_ROLE_SYSTEM = 'system';
+    // Compte créé par la synchronisation des campagnes pour un relecteur du BO ; jamais attribué à la main
+    public const REVIEWER = 'reviewer';
 
     public static function getAvailableRoles(): array
     {

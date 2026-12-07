@@ -77,6 +77,7 @@ class UserService extends CoreUserService
 
     public function update(int $userId, array $data): UserSuperClass
     {
+        $this->verifyReviewerUpdate($userId);
         /** @var User $user */
         $user = $this->getUpdatedUser($userId, $data);
 
@@ -91,6 +92,7 @@ class UserService extends CoreUserService
 
     public function patch(int $userId, array $data): UserSuperClass
     {
+        $this->verifyReviewerUpdate($userId);
         if (isset($data['password'])) {
             $this->passwordService->changePasswordWithoutOldPassword($userId, $data['password']);
         }
@@ -105,6 +107,18 @@ class UserService extends CoreUserService
         $this->userTable->save($user);
 
         return $user;
+    }
+
+    /**
+     * Un compte relecteur est tenu par la synchronisation des campagnes avec le BO.
+     */
+    private function verifyReviewerUpdate(int $userId): void
+    {
+        /** @var User $user */
+        $user = $this->userTable->findById($userId);
+        if ($user->hasRole(UserRole::REVIEWER)) {
+            throw new Exception('Ce compte de relecteur est géré par le BO : il ne se modifie pas ici.', 412);
+        }
     }
 
     /**

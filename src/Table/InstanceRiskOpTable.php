@@ -26,6 +26,29 @@ class InstanceRiskOpTable extends CoreInstanceRiskOpTable
         parent::__construct($entityManager, $entityName);
     }
 
+    /**
+     * Avancement remonté au BO pour une campagne : un risque opérationnel est évalué quand son risque net est calculé.
+     *
+     * @return array{total: int, evaluated: int, lastUpdatedAt: ?string}
+     */
+    public function getEvaluationProgress(Anr $anr): array
+    {
+        $result = $this->getRepository()->createQueryBuilder('iro')
+            ->select('COUNT(iro.id) AS total')
+            ->addSelect('SUM(CASE WHEN iro.cacheNetRisk > -1 THEN 1 ELSE 0 END) AS evaluated')
+            ->addSelect('MAX(iro.updatedAt) AS lastUpdatedAt')
+            ->where('iro.anr = :anr')
+            ->setParameter('anr', $anr)
+            ->getQuery()
+            ->getSingleResult();
+
+        return [
+            'total' => (int)$result['total'],
+            'evaluated' => (int)$result['evaluated'],
+            'lastUpdatedAt' => $result['lastUpdatedAt'],
+        ];
+    }
+
     public function findByAnrInstanceAndRolfRisk(Anr $anr, Instance $instance, RolfRisk $rolfRisk): ?InstanceRiskOp
     {
         return $this->getRepository()

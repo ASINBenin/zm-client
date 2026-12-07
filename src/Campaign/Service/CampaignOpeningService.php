@@ -6,6 +6,7 @@ use DateTimeImmutable;
 use Monarc\Core\Service\ConfigService;
 use Monarc\FrontOffice\Campaign\Exception\BoApiException;
 use Monarc\FrontOffice\Campaign\Provider\BoApiProvider;
+use Monarc\FrontOffice\Entity\Anr;
 use Monarc\FrontOffice\Entity\Campaign;
 use Monarc\FrontOffice\Entity\User;
 use Monarc\FrontOffice\Entity\UserRole;
@@ -26,7 +27,9 @@ class CampaignOpeningService
         private UserTable $userTable,
         private AnrService $anrService,
         private BoApiProvider $boApiProvider,
-        private ConfigService $configService
+        private ConfigService $configService,
+        private CampaignReviewerService $campaignReviewerService,
+        private CampaignModelAssetsService $campaignModelAssetsService
     ) {
     }
 
@@ -60,13 +63,19 @@ class CampaignOpeningService
     private function createAnalysis(Campaign $campaign): bool
     {
         try {
-            $campaign->setAnr($this->anrService->createBasedOnModel([
+            $data = [
                 'label' => $campaign->getLabel(),
                 'description' => (string)$campaign->getDescription(),
-                'model' => $campaign->getModelId(),
-                'language' => $this->configService->getLanguage()['defaultLanguageIndex'],
-            ], $this->getAdministrators()));
+            ];
+            $previousCampaign = $this->findPreviousCampaign($campaign);
+            $campaign->setAnr($previousCampaign !== null
+                ? $this->restartFromPreviousAnalysis($campaign, $previousCampaign, $data)
+                : $this->anrService->createBasedOnModel($data + [
+                    'model' => $campaign->getModelId(),
+                    'language' => $this->configService->getLanguage()['defaultLanguageIndex'],
+                ], $this->getAdministrators()));
             $this->campaignTable->save($campaign);
+            $this->campaignReviewerService->applyReviewers($campaign);
         } catch (Throwable $e) {
             error_log(sprintf('Campaign %d: analysis creation failed: %s', $campaign->getId(), $e->getMessage()));
 
@@ -74,6 +83,41 @@ class CampaignOpeningService
         }
 
         return true;
+    }
+
+    /**
+     * Campagne d'origine où l'entité a une analyse ; aucune si elle n'y participait pas ou l'a supprimée.
+     */
+    private function findPreviousCampaign(Campaign $campaign): ?Campaign
+    {
+        $previousBoCampaignId = $campaign->getPreviousBoCampaignId();
+        $previousCampaign = $previousBoCampaignId === null
+            ? null
+            : $this->campaignTable->findOneByBoCampaignId($previousBoCampaignId);
+
+        return $previousCampaign?->getAnr() === null ? null : $previousCampaign;
+    }
+
+    /**
+     * Analyse de l'année précédente reprise avec ses évaluations, qui reste intacte. Les étapes de la méthode sont à
+     * valider de nouveau. Si le modèle a été complété, ses nouveaux actifs sont ajoutés ; en cas d'échec, la copie est
+     * supprimée pour être refaite au passage suivant.
+     */
+    private function restartFromPreviousAnalysis(Campaign $campaign, Campaign $previousCampaign, array $data): Anr
+    {
+        $anr = $this->anrService->duplicateAnr($previousCampaign->getAnr(), $data, false, $this->getAdministrators());
+        $anr->resetMethodSteps();
+        if ($previousCampaign->getModelId() !== $campaign->getModelId()) {
+            try {
+                $this->campaignModelAssetsService->addNewModelAssets($anr, $campaign->getModelId());
+            } catch (Throwable $e) {
+                $this->anrService->delete($anr);
+
+                throw $e;
+            }
+        }
+
+        return $anr;
     }
 
     private function informBo(Campaign $campaign): void

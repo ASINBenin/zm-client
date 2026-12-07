@@ -156,6 +156,13 @@ class Module
             $roles = $connectedUser->getRolesArray();
         }
 
+        if (\in_array(Entity\UserRole::REVIEWER, $roles, true) && $this->isDeniedToReviewer($route, $mvcEvent)) {
+            $response = $mvcEvent->getResponse();
+            $response->setStatusCode(403);
+
+            return $response;
+        }
+
         foreach ($roles as $role) {
             if ($mvcEvent->getViewModel()->rbac->isGranted($role, $route)) {
                 return;
@@ -166,5 +173,19 @@ class Module
         $response->setStatusCode($connectedUser === null ? 401 : 403);
 
         return $response;
+    }
+
+    /**
+     * Un relecteur du BO travaille seulement sur les analyses de ses campagnes : voir reviewer_denied_routes.
+     */
+    private function isDeniedToReviewer(string $route, MvcEvent $mvcEvent): bool
+    {
+        $deniedRoutes = $mvcEvent->getApplication()->getServiceManager()->get('Config')['reviewer_denied_routes'] ?? [];
+        if (!\array_key_exists($route, $deniedRoutes)) {
+            return false;
+        }
+        $deniedMethods = $deniedRoutes[$route];
+
+        return $deniedMethods === [] || \in_array($mvcEvent->getRequest()->getMethod(), $deniedMethods, true);
     }
 }

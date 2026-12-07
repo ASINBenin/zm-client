@@ -538,4 +538,25 @@ class Anr extends AnrSuperClass
 
         return 'alerte';
     }
+
+    /**
+     * Étapes de la méthode à valider de nouveau, les valeurs saisies sont gardées.
+     */
+    public function resetMethodSteps(): self
+    {
+        $this->initAnrContext = 0;
+        $this->initEvalContext = 0;
+        $this->initRiskContext = 0;
+        $this->initReassessmentStrategy = 0;
+        $this->initDefContext = 0;
+        $this->initLivrableDone = 0;
+        $this->modelSummary = 0;
+        $this->modelLivrableDone = 0;
+        $this->evalRisks = 0;
+        $this->evalPlanRisks = 0;
+        $this->evalLivrableDone = 0;
+        $this->manageRisks = 0;
+
+        return $this;
+    }
 }
