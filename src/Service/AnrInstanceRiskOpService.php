@@ -13,6 +13,7 @@ use Monarc\Core\Entity as CoreEntity;
 use Monarc\Core\Entity\RiskSourceSuperClass;
 use Monarc\Core\Service as CoreService;
 use Monarc\Core\Service\Traits\OperationalRiskScaleVerificationTrait;
+use Monarc\FrontOffice\Campaign\Service\RiskValidationService;
 use Monarc\FrontOffice\Entity;
 use Monarc\FrontOffice\Entity\AnrHistory;
 use Monarc\FrontOffice\Entity\AnrSupervisorRole;
@@ -44,6 +45,7 @@ class AnrInstanceRiskOpService
         private CoreService\Helper\ScalesCacheHelper $scalesCacheHelper,
         private AnrSupervisorService $anrSupervisorService,
         private AnrHistoryService $anrHistoryService,
+        private RiskValidationService $riskValidationService,
         CoreService\ConnectedUserService $connectedUserService
     ) {
         $this->connectedUser = $connectedUserService->getConnectedUser();
@@ -297,6 +299,11 @@ class AnrInstanceRiskOpService
             (int)$data['instanceRiskScaleId'],
             $anr
         );
+        if ((isset($data['netValue']) && $operationInstanceRiskScale->getNetValue() !== (int)$data['netValue'])
+            || (isset($data['brutValue']) && $operationInstanceRiskScale->getBrutValue() !== (int)$data['brutValue'])
+        ) {
+            $this->riskValidationService->assertRiskValuesEditable($anr, AnrHistory::OPERATIONAL_RISK, $id);
+        }
 
         if (isset($data['netValue']) && $operationInstanceRiskScale->getNetValue() !== (int)$data['netValue']) {
             $this->verifyScaleValue($operationInstanceRiskScale, (int)$data['netValue']);
@@ -327,6 +334,11 @@ class AnrInstanceRiskOpService
     {
         /** @var Entity\InstanceRiskOp $operationalInstanceRisk */
         $operationalInstanceRisk = $this->instanceRiskOpTable->findByIdAndAnr($id, $anr);
+        if ((isset($data['netProb']) && $operationalInstanceRisk->getNetProb() !== (int)$data['netProb'])
+            || (isset($data['brutProb']) && $operationalInstanceRisk->getBrutProb() !== (int)$data['brutProb'])
+        ) {
+            $this->riskValidationService->assertRiskValuesEditable($anr, AnrHistory::OPERATIONAL_RISK, $id);
+        }
         $historyBefore = $this->captureHistoryState($operationalInstanceRisk);
         $previousRiskOwnerSupervisorId = $operationalInstanceRisk->getRiskOwnerSupervisor()?->getId();
 

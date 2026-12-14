@@ -1615,6 +1615,7 @@ class AnrService
                 $assetsOldIdsToNewObjects,
                 $threatsOldIdsToNewObjects,
                 $vulnerabilitiesOldIdsToNewObjects,
+                $riskSourcesOldIdsToNewObjects,
                 $supervisorsOldIdsToNewObjects
             );
 
@@ -1756,6 +1757,7 @@ class AnrService
         array $assetsOldIdsToNewObjects,
         array $threatsOldIdsToNewObjects,
         array $vulnerabilitiesOldIdsToNewObjects,
+        array $riskSourcesOldIdsToNewObjects,
         array $supervisorsOldIdsToNewObjects
     ): array {
         /** @var Entity\Anr $newAnr */
@@ -1782,6 +1784,10 @@ class AnrService
                 );
             }
             if ($sourceInstanceRisk instanceof Entity\InstanceRisk) {
+                // The copy points to the risk source of the new analysis, not of the source one
+                $newInstanceRisk->setRiskSource($sourceInstanceRisk->getRiskSource() !== null
+                    ? $riskSourcesOldIdsToNewObjects[$sourceInstanceRisk->getRiskSource()->getId()] ?? null
+                    : null);
                 $newInstanceRisk->setRiskOwnerSupervisor($this->getDuplicatedSupervisorReference(
                     $sourceInstanceRisk->getRiskOwnerSupervisor(),
                     $supervisorsOldIdsToNewObjects

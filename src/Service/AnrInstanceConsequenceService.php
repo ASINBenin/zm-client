@@ -11,6 +11,7 @@ use Monarc\Core\Entity as CoreEntity;
 use Monarc\Core\Service\ConnectedUserService;
 use Monarc\Core\Service\Helper\ScalesCacheHelper;
 use Monarc\Core\Service\Traits\ImpactVerificationTrait;
+use Monarc\FrontOffice\Campaign\Service\RiskValidationService;
 use Monarc\FrontOffice\Entity;
 use Monarc\FrontOffice\Entity\AnrHistory;
 use Monarc\FrontOffice\Table;
@@ -27,6 +28,7 @@ class AnrInstanceConsequenceService
         private AnrInstanceService $anrInstanceService,
         private ScalesCacheHelper $scalesCacheHelper,
         private AnrHistoryService $anrHistoryService,
+        private RiskValidationService $riskValidationService,
         ConnectedUserService $connectedUserService
     ) {
         $this->connectedUser = $connectedUserService->getConnectedUser();
@@ -151,6 +153,7 @@ class AnrInstanceConsequenceService
     {
         /** @var Entity\InstanceConsequence $instanceConsequence */
         $instanceConsequence = $this->instanceConsequenceTable->findByIdAndAnr($id, $anr);
+        $this->riskValidationService->assertInstanceImpactsEditable($instanceConsequence->getInstance());
         $beforeState = $this->prepareConsequenceHistoryState($instanceConsequence);
         $beforeValue = $this->prepareConsequenceHistoryValue($instanceConsequence);
         $affectedInstances = [$instanceConsequence->getInstance()->getId() => $instanceConsequence->getInstance()];

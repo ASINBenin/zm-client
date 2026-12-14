@@ -14,6 +14,7 @@ use Monarc\Core\Service\ConnectedUserService;
 use Monarc\Core\Service\Traits\ImpactVerificationTrait;
 use Monarc\Core\Service\Traits\RiskCalculationTrait;
 use Monarc\Core\Service\TranslateService;
+use Monarc\FrontOffice\Campaign\Service\RiskValidationService;
 use Monarc\FrontOffice\Entity;
 use Monarc\FrontOffice\Entity\AnrHistory;
 use Monarc\FrontOffice\Entity\AnrSupervisorRole;
@@ -43,6 +44,7 @@ class AnrInstanceRiskService
         private AnrSupervisorService $anrSupervisorService,
         private AnrHistoryService $anrHistoryService,
         private ImportCacheHelper $importCacheHelper,
+        private RiskValidationService $riskValidationService,
         ConnectedUserService $connectedUserService
     ) {
         $this->connectedUser = $connectedUserService->getConnectedUser();
@@ -572,6 +574,16 @@ class AnrInstanceRiskService
 
     private function updateInstanceRiskData(Entity\InstanceRisk $instanceRisk, array $data): void
     {
+        if ((isset($data['threatRate']) && $instanceRisk->getThreatRate() !== (int)$data['threatRate'])
+            || (isset($data['vulnerabilityRate'])
+                && $instanceRisk->getVulnerabilityRate() !== (int)$data['vulnerabilityRate'])
+        ) {
+            $this->riskValidationService->assertRiskValuesEditable(
+                $instanceRisk->getAnr(),
+                AnrHistory::INFORMATION_RISK,
+                $instanceRisk->getId()
+            );
+        }
         $previousRiskOwnerSupervisorId = $instanceRisk->getRiskOwnerSupervisor()?->getId();
 
         /* If the request is from the Supervisor who is just approving the risk (fills 3 fields)

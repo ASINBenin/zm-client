@@ -13,6 +13,7 @@ use Monarc\Core\Service\ConnectedUserService;
 use Monarc\Core\Service\Traits\ImpactVerificationTrait;
 use Monarc\Core\Service\Traits\InstancePositionDataHelperTrait;
 use Monarc\Core\Service\Traits\PositionUpdateTrait;
+use Monarc\FrontOffice\Campaign\Service\RiskValidationService;
 use Monarc\FrontOffice\Entity;
 use Monarc\FrontOffice\Service\Traits\RecommendationsPositionsUpdateTrait;
 use Monarc\FrontOffice\Table;
@@ -39,6 +40,7 @@ class AnrInstanceService
         private AnrInstanceConsequenceService $anrInstanceConsequenceService,
         private AnrInstanceRiskService $anrInstanceRiskService,
         private AnrInstanceRiskOpService $anrInstanceRiskOpService,
+        private RiskValidationService $riskValidationService,
         ConnectedUserService $connectedUserService
     ) {
         $this->connectedUser = $connectedUserService->getConnectedUser();
@@ -167,6 +169,7 @@ class AnrInstanceService
     {
         /** @var Entity\Instance $instance */
         $instance = $this->instanceTable->findByIdAndAnr($id, $anr);
+        $this->riskValidationService->assertInstanceImpactsEditable($instance);
 
         $this->updateConsequences($anr, $data['consequences']);
 
@@ -190,6 +193,10 @@ class AnrInstanceService
 
         /** @var Entity\Instance $instance */
         $instance = $this->instanceTable->findByIdAndAnr($id, $anr);
+        // Changer de parent change les impacts hérités
+        if (((int)($data['parent'] ?? 0) ?: null) !== $instance->getParent()?->getId()) {
+            $this->riskValidationService->assertInstanceImpactsEditable($instance);
+        }
 
         $this->updateInstanceParentAndItsChildrenRoot($instance, $data);
 

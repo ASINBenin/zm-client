@@ -1307,6 +1307,58 @@ return [
                             ],
                         ],
                     ],
+                    'risk_comments' => [
+                        'type' => 'literal',
+                        'options' => [
+                            'route' => 'risk-comments',
+                            'defaults' => [
+                                'controller' => PipeSpec::class,
+                                'middleware' => new PipeSpec(
+                                    AnrValidationMiddleware::class,
+                                    Campaign\Controller\ApiAnrRiskCommentsController::class,
+                                ),
+                            ],
+                        ],
+                    ],
+                    'risk_comments_resolve' => [
+                        'type' => 'literal',
+                        'options' => [
+                            'route' => 'risk-comments/resolve',
+                            'defaults' => [
+                                'controller' => PipeSpec::class,
+                                'middleware' => new PipeSpec(
+                                    AnrValidationMiddleware::class,
+                                    Campaign\Controller\ApiAnrRiskCommentsResolveController::class,
+                                ),
+                            ],
+                        ],
+                    ],
+                    'campaign_validations' => [
+                        'type' => 'literal',
+                        'options' => [
+                            'route' => 'campaign-validations',
+                            'defaults' => [
+                                'controller' => PipeSpec::class,
+                                'middleware' => new PipeSpec(
+                                    AnrValidationMiddleware::class,
+                                    Campaign\Controller\ApiAnrCampaignValidationsController::class,
+                                ),
+                            ],
+                        ],
+                    ],
+                    'campaign_validations_remove' => [
+                        'type' => 'literal',
+                        'options' => [
+                            'route' => 'campaign-validations/remove',
+                            'defaults' => [
+                                'controller' => PipeSpec::class,
+                                'middleware' => new PipeSpec(
+                                    AnrValidationMiddleware::class,
+                                    Campaign\Controller\ApiAnrCampaignValidationsRemoveController::class,
+                                ),
+                            ],
+                        ],
+                    ],
                     'prepared_reports' => [
                         'type' => 'segment',
                         'options' => [
@@ -1604,6 +1656,10 @@ return [
             Campaign\Controller\ApiAnrSubmissionsController::class => AutowireFactory::class,
             Campaign\Controller\ApiAnrPreparedReportsController::class => AutowireFactory::class,
             Campaign\Controller\ApiAnrSignedReportsController::class => AutowireFactory::class,
+            Campaign\Controller\ApiAnrRiskCommentsController::class => AutowireFactory::class,
+            Campaign\Controller\ApiAnrRiskCommentsResolveController::class => AutowireFactory::class,
+            Campaign\Controller\ApiAnrCampaignValidationsController::class => AutowireFactory::class,
+            Campaign\Controller\ApiAnrCampaignValidationsRemoveController::class => AutowireFactory::class,
             Controller\ApiAnrTreatmentPlanController::class => AutowireFactory::class,
             Controller\ApiAnrRecommendationsController::class => AutowireFactory::class,
             Controller\ApiAnrRecommendationsHistoryController::class => AutowireFactory::class,
@@ -1729,6 +1785,8 @@ return [
             Table\ClientTable::class => ClientEntityManagerFactory::class,
             Table\CampaignTable::class => ClientEntityManagerFactory::class,
             Table\ReportSubmissionTable::class => ClientEntityManagerFactory::class,
+            Table\CampaignRiskCommentTable::class => ClientEntityManagerFactory::class,
+            Table\CampaignValidationTable::class => ClientEntityManagerFactory::class,
             Table\CampaignNotificationTable::class => ClientEntityManagerFactory::class,
             Table\ReviewerLoginNonceTable::class => ClientEntityManagerFactory::class,
             Table\MonarcObjectTable::class => ClientEntityManagerFactory::class,
@@ -1867,10 +1925,13 @@ return [
                     $container->get(Service\ActionHistoryService::class),
                 );
             },
-            // Comptes lus avec l'entité du FO : un relecteur venant du BO ne reçoit jamais de mot de passe
+            // Comptes et liens lus avec les entités du FO : un relecteur venant du BO ne reçoit jamais de mot de passe
             PasswordService::class => static function (ContainerInterface $container) {
                 return new PasswordService(
-                    $container->get(PasswordTokenTable::class),
+                    new PasswordTokenTable(
+                        $container->get('doctrine.entitymanager.orm_cli'),
+                        Entity\PasswordToken::class
+                    ),
                     $container->get(Table\UserTable::class),
                     $container->get(MailService::class),
                     $container->get(ConfigService::class)
@@ -1919,6 +1980,8 @@ return [
             Campaign\Service\CampaignReminderService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Service\CampaignProgressService::class => ReflectionBasedAbstractFactory::class,
             Campaign\Service\CampaignModelAssetsService::class => ReflectionBasedAbstractFactory::class,
+            Campaign\Service\RiskCommentService::class => ReflectionBasedAbstractFactory::class,
+            Campaign\Service\RiskValidationService::class => ReflectionBasedAbstractFactory::class,
 
             // Validators
             InputValidator\User\PostUserDataInputValidator::class => ReflectionBasedAbstractFactory::class,
@@ -2155,7 +2218,8 @@ return [
         'auth_reviewer',
     ],
     // Routes du rôle userfo refusées à un relecteur du BO (méthodes listées, ou toutes si vide) : il travaille sur
-    // les analyses de ses campagnes, sans en créer, supprimer, restaurer ni envoyer de rapport, et sans mot de passe
+    // les analyses de ses campagnes, sans en créer, supprimer, restaurer, exporter ni signer, sans livrable ni rapport,
+    // et sans mot de passe
     'reviewer_denied_routes' => [
         'monarc_api_client_anr' => ['POST', 'DELETE'],
         'monarc_api_duplicate_client_anr' => [],
@@ -2164,6 +2228,22 @@ return [
         'monarc_api_global_client_anr/submissions' => [],
         'monarc_api_global_client_anr/prepared_reports' => [],
         'monarc_api_global_client_anr/signed_reports' => [],
+        'monarc_api_global_client_anr/deliverable' => [],
+        'monarc_api_global_client_anr/export' => [],
+        'monarc_api_global_client_anr/instance_export' => [],
+        'monarc_api_global_client_anr/objects_export' => [],
+        'monarc_api_global_client_anr/record_export' => [],
+        'monarc_api_global_client_anr/records_export' => [],
+        // Signature électronique (module zm-sign)
+        'monarc_api_signature_requests' => [],
+        'monarc_api_signature_pdf' => [],
+        'monarc_api_sign_process' => [],
+        'monarc_api_sign_check_token' => [],
+        'monarc_api_sign_reject' => [],
+        'monarc_api_sign_upload_signed' => [],
+        'monarc_api_signature_finalize' => [],
+        'monarc_api_signature_reauth_url' => [],
+        'monarc_api_signature_refresh_tx_token' => [],
         'monarc_api_user_password' => [],
         'monarc_api_user_activate_2fa' => [],
         'monarc_api_user_recovery_codes' => [],
@@ -2268,6 +2348,10 @@ return [
             'monarc_api_global_client_anr/submissions',
             'monarc_api_global_client_anr/prepared_reports',
             'monarc_api_global_client_anr/signed_reports',
+            'monarc_api_global_client_anr/risk_comments',
+            'monarc_api_global_client_anr/risk_comments_resolve',
+            'monarc_api_global_client_anr/campaign_validations',
+            'monarc_api_global_client_anr/campaign_validations_remove',
             'monarc_api_duplicate_client_anr',
             'monarc_api_models',
             'monarc_api_referentials',
